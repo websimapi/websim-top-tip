@@ -3,7 +3,7 @@ import React, { useState, useEffect } from "react";
 import { createRoot } from "react-dom/client";
 import { WebsimSocket, useQuery } from "@websim/use-query";
 const room = new WebsimSocket();
-const COLLECTION_NAME = "project_tip_contributions_v1";
+const COLLECTION_NAME = "project_tip_contributions_v2";
 async function fetchAllTipComments(projectId, onProgress) {
   let allComments = [];
   let hasNextPage = true;
@@ -52,7 +52,7 @@ function processTips(comments) {
         userTips.set(author.id, {
           total_tipped: card_data.credits_spent,
           username: author.username,
-          user_id: author.id
+          tipper_user_id: author.id
         });
       }
     }
@@ -69,9 +69,9 @@ async function syncProjectTips(projectId, onProgress) {
   if (userTotalsInProject.length > 0) {
     const upsertPromises = userTotalsInProject.map((userTotal) => {
       return room.collection(COLLECTION_NAME).upsert({
-        id: `${projectId}-${userTotal.user_id}`,
+        id: `${projectId}-${userTotal.tipper_user_id}`,
         project_id: projectId,
-        user_id: userTotal.user_id,
+        tipper_user_id: userTotal.tipper_user_id,
         total_tipped: userTotal.total_tipped
       });
     });
@@ -120,12 +120,12 @@ async function startGlobalScan(onProgress) {
 function Leaderboard() {
   const leaderboardQuery = `
     SELECT
-      ptc.user_id,
-      SUM(CAST(ptc.total_tipped AS INTEGER)) as grand_total,
+      ptc.tipper_user_id,
+      SUM(ptc.total_tipped) as grand_total,
       u.username
     FROM public.${COLLECTION_NAME} ptc
-    JOIN public.user u ON u.id = ptc.user_id
-    GROUP BY ptc.user_id, u.username
+    JOIN public.user u ON u.id = ptc.tipper_user_id
+    GROUP BY ptc.tipper_user_id, u.username
     ORDER BY grand_total DESC
     LIMIT 20
   `;
@@ -183,7 +183,7 @@ function Leaderboard() {
         lineNumber: 177,
         columnNumber: 13
       }, this)
-    ] }, entry.user_id, true, {
+    ] }, entry.tipper_user_id, true, {
       fileName: "<stdin>",
       lineNumber: 171,
       columnNumber: 11
@@ -201,6 +201,7 @@ function Leaderboard() {
 function App() {
   const [statusMessage, setStatusMessage] = useState("Initializing...");
   const [currentSyncMessage, setCurrentSyncMessage] = useState("");
+  const [isScanning, setIsScanning] = useState(false);
   useEffect(() => {
     async function init() {
       try {
@@ -237,53 +238,82 @@ function App() {
     window.websim.addEventListener("comment:created", handleNewComment);
     return () => window.websim.removeEventListener("comment:created", handleNewComment);
   }, []);
+  const handleStartScan = async () => {
+    setIsScanning(true);
+    setStatusMessage("Starting global scan...");
+    await startGlobalScan(setCurrentSyncMessage);
+    setStatusMessage("Global scan finished.");
+    setIsScanning(false);
+    setTimeout(() => setStatusMessage(""), 5e3);
+  };
   return /* @__PURE__ */ jsxDEV("div", { className: "container mx-auto p-4 font-sans", children: [
     /* @__PURE__ */ jsxDEV("div", { className: "text-center my-6", children: [
       /* @__PURE__ */ jsxDEV("h1", { className: "text-4xl font-extrabold text-white tracking-tight", children: "The Great Tip Hunt" }, void 0, false, {
         fileName: "<stdin>",
-        lineNumber: 236,
+        lineNumber: 246,
         columnNumber: 9
       }, this),
       /* @__PURE__ */ jsxDEV("p", { className: "mt-2 text-lg text-gray-400", children: "Finding the most generous users across Websim, one project at a time." }, void 0, false, {
         fileName: "<stdin>",
-        lineNumber: 237,
+        lineNumber: 247,
         columnNumber: 9
       }, this)
     ] }, void 0, true, {
       fileName: "<stdin>",
-      lineNumber: 235,
+      lineNumber: 245,
       columnNumber: 7
     }, this),
-    /* @__PURE__ */ jsxDEV("div", { className: "my-4 p-3 bg-gray-900 rounded-lg text-center h-20", children: [
+    /* @__PURE__ */ jsxDEV("div", { className: "my-4 p-3 bg-gray-900 rounded-lg text-center min-h-[6rem] flex flex-col justify-center items-center", children: [
       /* @__PURE__ */ jsxDEV("p", { className: `transition-opacity duration-500 text-amber-200`, children: statusMessage }, void 0, false, {
         fileName: "<stdin>",
-        lineNumber: 241,
+        lineNumber: 251,
         columnNumber: 9
       }, this),
       /* @__PURE__ */ jsxDEV("p", { className: "text-sm text-gray-400 h-8", children: currentSyncMessage }, void 0, false, {
         fileName: "<stdin>",
-        lineNumber: 244,
+        lineNumber: 254,
         columnNumber: 10
       }, this)
     ] }, void 0, true, {
       fileName: "<stdin>",
-      lineNumber: 240,
+      lineNumber: 250,
+      columnNumber: 7
+    }, this),
+    /* @__PURE__ */ jsxDEV("div", { className: "text-center mb-6", children: /* @__PURE__ */ jsxDEV(
+      "button",
+      {
+        onClick: handleStartScan,
+        disabled: isScanning,
+        className: "bg-amber-500 hover:bg-amber-600 text-gray-900 font-bold py-2 px-4 rounded-lg transition-all duration-300 disabled:bg-gray-600 disabled:cursor-not-allowed disabled:text-gray-400",
+        children: isScanning ? "Scanning All Projects..." : "Start Global Tip Scan"
+      },
+      void 0,
+      false,
+      {
+        fileName: "<stdin>",
+        lineNumber: 258,
+        columnNumber: 9
+      },
+      this
+    ) }, void 0, false, {
+      fileName: "<stdin>",
+      lineNumber: 257,
       columnNumber: 7
     }, this),
     /* @__PURE__ */ jsxDEV(Leaderboard, {}, void 0, false, {
       fileName: "<stdin>",
-      lineNumber: 247,
+      lineNumber: 267,
       columnNumber: 7
     }, this)
   ] }, void 0, true, {
     fileName: "<stdin>",
-    lineNumber: 234,
+    lineNumber: 244,
     columnNumber: 5
   }, this);
 }
 const root = createRoot(document.getElementById("root"));
 root.render(/* @__PURE__ */ jsxDEV(App, {}, void 0, false, {
   fileName: "<stdin>",
-  lineNumber: 253,
+  lineNumber: 273,
   columnNumber: 13
 }));

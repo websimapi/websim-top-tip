@@ -1,11 +1,10 @@
-import { WebsimSocket } from '@websim/use-query';
+import { COLLECTION_NAME, SCANNED_PROJECTS_COLLECTION } from './constants.js';
 
-const room = new WebsimSocket();
+let room;
 
-const COLLECTION_NAME = 'project_tip_contributions_v3';
-const SCANNED_PROJECTS_COLLECTION = 'scanned_projects';
-
-// --- Data Processing Logic ---
+export function initializeRoom(websimSocket) {
+  room = websimSocket;
+}
 
 export async function getProjectStats(projectId) {
   try {
@@ -309,5 +308,3 @@ export async function scanUserTipsAcrossProjects(userId, username, onProgress) {
   onProgress(`Scan complete! Found ${tipsFound} new tip records for ${username} across ${projectsScanned} projects.`);
   return tipsFound;
 }
-
-export { room, COLLECTION_NAME, SCANNED_PROJECTS_COLLECTION };

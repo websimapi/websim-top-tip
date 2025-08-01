@@ -17,7 +17,11 @@ async function fetchAllTipComments(projectId, onProgress) {
     try {
       const response = await fetch(`/api/v1/projects/${projectId}/comments?${params}`);
       if (!response.ok) {
-        console.error("Failed to fetch comments:", response.statusText);
+        if (response.status === 403 || response.status === 404) {
+          onProgress(`(Project ${projectId} comments not accessible, skipping)`);
+        } else {
+          console.error("Failed to fetch comments:", response.statusText);
+        }
         break;
       }
       const data = await response.json();
@@ -28,9 +32,8 @@ async function fetchAllTipComments(projectId, onProgress) {
       hasNextPage = meta.has_next_page;
       afterCursor = meta.end_cursor;
       pageNum++;
-      onProgress(`Scanning page ${pageNum}... Found ${allComments.length} total tips so far.`);
     } catch (error) {
-      console.error("Error fetching comments:", error);
+      console.error("Error fetching comments for project " + projectId, error);
       hasNextPage = false;
     }
   }
@@ -50,11 +53,12 @@ function processTips(comments) {
   return Array.from(userTips.values());
 }
 async function syncProjectTips(projectId, onProgress) {
-  onProgress("Starting scan for tips in this project...");
   const allTipComments = await fetchAllTipComments(projectId, onProgress);
-  onProgress(`Scan complete. Found ${allTipComments.length} tips. Processing...`);
+  if (allTipComments.length === 0) {
+    return;
+  }
+  onProgress(`Found ${allTipComments.length} tips in project ${projectId}. Processing...`);
   const userTotalsInProject = processTips(allTipComments);
-  onProgress(`Processed tips for ${userTotalsInProject.length} users. Syncing with global leaderboard...`);
   if (userTotalsInProject.length > 0) {
     const upsertPromises = userTotalsInProject.map((userTotal) => {
       return room.collection(COLLECTION_NAME).upsert({
@@ -66,7 +70,45 @@ async function syncProjectTips(projectId, onProgress) {
     });
     await Promise.all(upsertPromises);
   }
-  onProgress("Sync complete! Leaderboard is up to date with tips from this project.");
+  onProgress(`Synced ${userTotalsInProject.length} users from project ${projectId}.`);
+}
+async function startGlobalScan(onProgress) {
+  onProgress("Starting global scan of all public projects...");
+  let hasNextPage = true;
+  let afterCursor = null;
+  let projectsScanned = 0;
+  while (hasNextPage) {
+    const params = new URLSearchParams({ first: "50" });
+    if (afterCursor) {
+      params.append("after", afterCursor);
+    }
+    try {
+      const response = await fetch(`/api/v1/projects?${params}`);
+      if (!response.ok) {
+        onProgress("Error fetching projects list. Halting scan.");
+        break;
+      }
+      const projectData = await response.json();
+      const { data: projectItems, meta } = projectData.projects;
+      for (const item of projectItems) {
+        if (item.project && item.project.id) {
+          onProgress(`Scanning project ${projectsScanned + 1}: ${item.project.title || item.project.id}`);
+          await syncProjectTips(item.project.id, onProgress);
+        }
+        projectsScanned++;
+      }
+      onProgress(`Scanned a batch of projects. Total scanned so far: ${projectsScanned}.`);
+      hasNextPage = meta.has_next_page;
+      afterCursor = meta.end_cursor;
+      if (!hasNextPage) {
+        onProgress("Global scan complete! All public projects have been processed.");
+      }
+    } catch (error) {
+      console.error("Error during global scan:", error);
+      onProgress("An error occurred during the global scan. It may resume later.");
+      hasNextPage = false;
+    }
+  }
 }
 function Leaderboard() {
   const leaderboardQuery = `
@@ -84,21 +126,21 @@ function Leaderboard() {
   if (loading && !leaderboard) {
     return /* @__PURE__ */ jsxDEV("div", { className: "text-center p-4", children: "Loading Leaderboard..." }, void 0, false, {
       fileName: "<stdin>",
-      lineNumber: 102,
+      lineNumber: 152,
       columnNumber: 12
     }, this);
   }
   if (!leaderboard || leaderboard.length === 0) {
     return /* @__PURE__ */ jsxDEV("div", { className: "text-center p-4", children: "No tip data found yet. Be the first to contribute!" }, void 0, false, {
       fileName: "<stdin>",
-      lineNumber: 106,
+      lineNumber: 156,
       columnNumber: 12
     }, this);
   }
   return /* @__PURE__ */ jsxDEV("div", { className: "bg-gray-800 shadow-lg rounded-lg p-4 sm:p-6", children: [
     /* @__PURE__ */ jsxDEV("h2", { className: "text-2xl font-bold mb-4 text-center text-amber-300", children: "Top Tippers" }, void 0, false, {
       fileName: "<stdin>",
-      lineNumber: 111,
+      lineNumber: 161,
       columnNumber: 7
     }, this),
     /* @__PURE__ */ jsxDEV("ol", { className: "list-decimal list-inside space-y-3", children: leaderboard.map((entry, index) => /* @__PURE__ */ jsxDEV("li", { className: "p-3 bg-gray-700 rounded-md flex items-center justify-between", children: [
@@ -108,22 +150,22 @@ function Leaderboard() {
           "."
         ] }, void 0, true, {
           fileName: "<stdin>",
-          lineNumber: 116,
+          lineNumber: 166,
           columnNumber: 15
         }, this),
         /* @__PURE__ */ jsxDEV("img", { src: `https://images.websim.com/avatar/${entry.username}`, className: "w-8 h-8 rounded-full mr-3", alt: entry.username }, void 0, false, {
           fileName: "<stdin>",
-          lineNumber: 117,
+          lineNumber: 167,
           columnNumber: 15
         }, this),
         /* @__PURE__ */ jsxDEV("a", { href: `https://websim.com/@${entry.username}`, target: "_blank", rel: "noopener noreferrer", className: "font-semibold hover:underline", children: entry.username }, void 0, false, {
           fileName: "<stdin>",
-          lineNumber: 118,
+          lineNumber: 168,
           columnNumber: 15
         }, this)
       ] }, void 0, true, {
         fileName: "<stdin>",
-        lineNumber: 115,
+        lineNumber: 165,
         columnNumber: 13
       }, this),
       /* @__PURE__ */ jsxDEV("span", { className: "font-bold text-lg text-green-400", children: [
@@ -131,27 +173,27 @@ function Leaderboard() {
         " Credits"
       ] }, void 0, true, {
         fileName: "<stdin>",
-        lineNumber: 120,
+        lineNumber: 170,
         columnNumber: 13
       }, this)
     ] }, entry.user_id, true, {
       fileName: "<stdin>",
-      lineNumber: 114,
+      lineNumber: 164,
       columnNumber: 11
     }, this)) }, void 0, false, {
       fileName: "<stdin>",
-      lineNumber: 112,
+      lineNumber: 162,
       columnNumber: 7
     }, this)
   ] }, void 0, true, {
     fileName: "<stdin>",
-    lineNumber: 110,
+    lineNumber: 160,
     columnNumber: 5
   }, this);
 }
 function App() {
   const [statusMessage, setStatusMessage] = useState("Initializing...");
-  const [hasSynced, setHasSynced] = useState(false);
+  const [currentSyncMessage, setCurrentSyncMessage] = useState("");
   useEffect(() => {
     async function init() {
       try {
@@ -160,9 +202,13 @@ function App() {
           setStatusMessage("Could not get current project info.");
           return;
         }
-        await syncProjectTips(project.id, setStatusMessage);
-        setHasSynced(true);
-        setTimeout(() => setStatusMessage(""), 5e3);
+        setStatusMessage("Syncing tips for the current project...");
+        await syncProjectTips(project.id, setCurrentSyncMessage);
+        setStatusMessage("Current project synced. Starting background scan of all projects...");
+        startGlobalScan(setCurrentSyncMessage).then(() => {
+          setStatusMessage("Global scan finished.");
+          setTimeout(() => setStatusMessage(""), 5e3);
+        });
       } catch (e) {
         console.error(e);
         setStatusMessage("An error occurred during initialization.");
@@ -173,11 +219,10 @@ function App() {
       const comment = event.comment;
       if (comment && comment.card_data && comment.card_data.type === "tip_comment") {
         setStatusMessage("New tip detected! Rescanning project to update leaderboard...");
-        setHasSynced(false);
         const project = await window.websim.getCurrentProject();
         if (project && project.id) {
-          await syncProjectTips(project.id, setStatusMessage);
-          setHasSynced(true);
+          await syncProjectTips(project.id, setCurrentSyncMessage);
+          setStatusMessage("Leaderboard updated with new tip.");
           setTimeout(() => setStatusMessage(""), 5e3);
         }
       }
@@ -189,42 +234,49 @@ function App() {
     /* @__PURE__ */ jsxDEV("div", { className: "text-center my-6", children: [
       /* @__PURE__ */ jsxDEV("h1", { className: "text-4xl font-extrabold text-white tracking-tight", children: "The Great Tip Hunt" }, void 0, false, {
         fileName: "<stdin>",
-        lineNumber: 174,
+        lineNumber: 229,
         columnNumber: 9
       }, this),
       /* @__PURE__ */ jsxDEV("p", { className: "mt-2 text-lg text-gray-400", children: "Finding the most generous users across Websim, one project at a time." }, void 0, false, {
         fileName: "<stdin>",
-        lineNumber: 175,
+        lineNumber: 230,
         columnNumber: 9
       }, this)
     ] }, void 0, true, {
       fileName: "<stdin>",
-      lineNumber: 173,
+      lineNumber: 228,
       columnNumber: 7
     }, this),
-    /* @__PURE__ */ jsxDEV("div", { className: "my-4 p-3 bg-gray-900 rounded-lg text-center", children: /* @__PURE__ */ jsxDEV("p", { className: `transition-opacity duration-500 ${!hasSynced || statusMessage ? "opacity-100" : "opacity-0"} text-amber-200`, children: statusMessage || "Syncing..." }, void 0, false, {
+    /* @__PURE__ */ jsxDEV("div", { className: "my-4 p-3 bg-gray-900 rounded-lg text-center h-20", children: [
+      /* @__PURE__ */ jsxDEV("p", { className: `transition-opacity duration-500 text-amber-200`, children: statusMessage }, void 0, false, {
+        fileName: "<stdin>",
+        lineNumber: 234,
+        columnNumber: 9
+      }, this),
+      /* @__PURE__ */ jsxDEV("p", { className: "text-sm text-gray-400 h-8", children: currentSyncMessage }, void 0, false, {
+        fileName: "<stdin>",
+        lineNumber: 237,
+        columnNumber: 10
+      }, this)
+    ] }, void 0, true, {
       fileName: "<stdin>",
-      lineNumber: 179,
-      columnNumber: 9
-    }, this) }, void 0, false, {
-      fileName: "<stdin>",
-      lineNumber: 178,
+      lineNumber: 233,
       columnNumber: 7
     }, this),
     /* @__PURE__ */ jsxDEV(Leaderboard, {}, void 0, false, {
       fileName: "<stdin>",
-      lineNumber: 184,
+      lineNumber: 240,
       columnNumber: 7
     }, this)
   ] }, void 0, true, {
     fileName: "<stdin>",
-    lineNumber: 172,
+    lineNumber: 227,
     columnNumber: 5
   }, this);
 }
 const root = createRoot(document.getElementById("root"));
 root.render(/* @__PURE__ */ jsxDEV(App, {}, void 0, false, {
   fileName: "<stdin>",
-  lineNumber: 190,
+  lineNumber: 246,
   columnNumber: 13
 }));

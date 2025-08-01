@@ -1,7 +1,7 @@
 {
   "database": {
     "schema": {
-      "project_tip_contributions_v2": {
+      "project_tip_contributions_v3": {
         "id": {
           "type": "text",
           "description": "Primary key: projectId-tipper_user_id"

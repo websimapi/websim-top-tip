@@ -1138,14 +1138,26 @@ function App() {
       setMyScanMessage(`Starting deep tip scan for ${currentUser.username}...`);
       const tipsFound = await scanUserTipsAcrossProjects(currentUser.id, currentUser.username, setMyScanMessage);
       if (tipsFound > 0) {
-        setMyScanMessage(`Deep scan complete! Found ${tipsFound} tip records for you. Data has been updated!`);
+        setMyScanMessage(`Deep scan complete! Found ${tipsFound} tip records for you. Opening your tip data...`);
+        setTimeout(() => {
+          setSelectedUser({
+            tipper_user_id: currentUser.id,
+            username: currentUser.username
+          });
+          setMyScanMessage("");
+          setIsScanningMyself(false);
+        }, 2e3);
       } else {
         setMyScanMessage("Deep scan complete! No new tip data found for you.");
+        setTimeout(() => {
+          setSelectedUser({
+            tipper_user_id: currentUser.id,
+            username: currentUser.username
+          });
+          setMyScanMessage("");
+          setIsScanningMyself(false);
+        }, 2e3);
       }
-      setTimeout(() => {
-        setMyScanMessage("");
-        setIsScanningMyself(false);
-      }, 4e3);
     } catch (error) {
       console.error("Error during self scan:", error);
       setMyScanMessage("Error occurred during your tip scan.");
@@ -1159,12 +1171,12 @@ function App() {
     /* @__PURE__ */ jsxDEV("div", { className: "text-center my-6 relative", children: [
       /* @__PURE__ */ jsxDEV("h1", { className: "text-4xl font-extrabold text-white tracking-tight", children: "The Great Tip Hunt" }, void 0, false, {
         fileName: "<stdin>",
-        lineNumber: 937,
+        lineNumber: 952,
         columnNumber: 9
       }, this),
       /* @__PURE__ */ jsxDEV("p", { className: "mt-2 text-lg text-gray-400", children: "Finding the most generous users across Websim, one project at a time." }, void 0, false, {
         fileName: "<stdin>",
-        lineNumber: 938,
+        lineNumber: 953,
         columnNumber: 9
       }, this),
       /* @__PURE__ */ jsxDEV("div", { className: "absolute top-0 right-0", children: /* @__PURE__ */ jsxDEV(
@@ -1179,27 +1191,27 @@ function App() {
         false,
         {
           fileName: "<stdin>",
-          lineNumber: 942,
+          lineNumber: 957,
           columnNumber: 11
         },
         this
       ) }, void 0, false, {
         fileName: "<stdin>",
-        lineNumber: 941,
+        lineNumber: 956,
         columnNumber: 9
       }, this)
     ] }, void 0, true, {
       fileName: "<stdin>",
-      lineNumber: 936,
+      lineNumber: 951,
       columnNumber: 7
     }, this),
     myScanMessage && /* @__PURE__ */ jsxDEV("div", { className: "mb-4 p-3 bg-purple-900 bg-opacity-50 rounded-lg border border-purple-600", children: /* @__PURE__ */ jsxDEV("div", { className: "text-sm text-purple-200 text-center", children: myScanMessage }, void 0, false, {
       fileName: "<stdin>",
-      lineNumber: 955,
+      lineNumber: 970,
       columnNumber: 11
     }, this) }, void 0, false, {
       fileName: "<stdin>",
-      lineNumber: 954,
+      lineNumber: 969,
       columnNumber: 9
     }, this),
     /* @__PURE__ */ jsxDEV("div", { className: "text-center mb-6 space-y-4", children: [
@@ -1215,7 +1227,7 @@ function App() {
         false,
         {
           fileName: "<stdin>",
-          lineNumber: 962,
+          lineNumber: 977,
           columnNumber: 9
         },
         this
@@ -1223,7 +1235,7 @@ function App() {
       /* @__PURE__ */ jsxDEV("div", { className: "bg-gray-800 rounded-lg p-4 max-w-md mx-auto", children: [
         /* @__PURE__ */ jsxDEV("h3", { className: "text-lg font-semibold text-white mb-3", children: "Scan Individual Project" }, void 0, false, {
           fileName: "<stdin>",
-          lineNumber: 972,
+          lineNumber: 987,
           columnNumber: 11
         }, this),
         /* @__PURE__ */ jsxDEV("div", { className: "flex flex-col sm:flex-row gap-2", children: [
@@ -1241,7 +1253,7 @@ function App() {
             false,
             {
               fileName: "<stdin>",
-              lineNumber: 974,
+              lineNumber: 989,
               columnNumber: 13
             },
             this
@@ -1258,39 +1270,39 @@ function App() {
             false,
             {
               fileName: "<stdin>",
-              lineNumber: 982,
+              lineNumber: 997,
               columnNumber: 13
             },
             this
           )
         ] }, void 0, true, {
           fileName: "<stdin>",
-          lineNumber: 973,
+          lineNumber: 988,
           columnNumber: 11
         }, this),
         /* @__PURE__ */ jsxDEV("p", { className: "text-xs text-gray-400 mt-2", children: 'Enter a project ID, full WebSim URL, or URL slug (e.g., "/p/abc123")' }, void 0, false, {
           fileName: "<stdin>",
-          lineNumber: 990,
+          lineNumber: 1005,
           columnNumber: 11
         }, this)
       ] }, void 0, true, {
         fileName: "<stdin>",
-        lineNumber: 971,
+        lineNumber: 986,
         columnNumber: 9
       }, this)
     ] }, void 0, true, {
       fileName: "<stdin>",
-      lineNumber: 961,
+      lineNumber: 976,
       columnNumber: 7
     }, this),
     /* @__PURE__ */ jsxDEV(TopStats, { onUserClick: handleUserClick }, void 0, false, {
       fileName: "<stdin>",
-      lineNumber: 996,
+      lineNumber: 1011,
       columnNumber: 7
     }, this),
     /* @__PURE__ */ jsxDEV(Leaderboard, { onUserClick: handleUserClick }, void 0, false, {
       fileName: "<stdin>",
-      lineNumber: 998,
+      lineNumber: 1013,
       columnNumber: 7
     }, this),
     selectedUser && /* @__PURE__ */ jsxDEV(
@@ -1304,20 +1316,20 @@ function App() {
       false,
       {
         fileName: "<stdin>",
-        lineNumber: 1002,
+        lineNumber: 1017,
         columnNumber: 9
       },
       this
     )
   ] }, void 0, true, {
     fileName: "<stdin>",
-    lineNumber: 935,
+    lineNumber: 950,
     columnNumber: 5
   }, this);
 }
 const root = createRoot(document.getElementById("root"));
 root.render(/* @__PURE__ */ jsxDEV(App, {}, void 0, false, {
   fileName: "<stdin>",
-  lineNumber: 1013,
+  lineNumber: 1028,
   columnNumber: 13
 }));

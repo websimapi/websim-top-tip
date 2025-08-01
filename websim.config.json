@@ -23,26 +23,18 @@
           "description": "The total amount of credits tipped by the user in the project."
         }
       },
-      "project_scan_metadata": {
-        "id": {
-          "type": "text",
-          "description": "Primary key: project_id"
-        },
+      "scanned_projects": {
         "project_id": {
           "type": "text",
-          "description": "The ID of the project that was scanned."
+          "description": "The project ID that was scanned (primary key)"
         },
         "last_scanned_at": {
           "type": "timestamptz",
-          "description": "When the project was last scanned for tips."
+          "description": "When this project was last scanned"
         },
-        "tip_comment_count": {
+        "last_comment_count": {
           "type": "integer",
-          "description": "Number of tip comments found during last scan."
-        },
-        "needs_rescan": {
-          "type": "boolean",
-          "description": "Flag to force rescan on next opportunity."
+          "description": "Number of comments when last scanned"
         }
       }
     }

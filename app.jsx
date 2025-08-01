@@ -4,54 +4,50 @@ import { createRoot } from "react-dom/client";
 import { WebsimSocket, useQuery } from "@websim/use-query";
 const room = new WebsimSocket();
 const COLLECTION_NAME = "project_tip_contributions_v3";
-const SCAN_METADATA_COLLECTION = "project_scan_metadata";
-const RESCAN_INTERVAL_HOURS = 6;
-async function shouldScanProject(projectId) {
+const SCANNED_PROJECTS_COLLECTION = "scanned_projects";
+async function getProjectStats(projectId) {
   try {
-    const existingMetadata = await room.collection(SCAN_METADATA_COLLECTION).filter({ project_id: projectId }).getList();
-    if (existingMetadata.length === 0) {
-      return true;
-    }
-    const metadata = existingMetadata[0];
-    if (metadata.needs_rescan) {
-      return true;
-    }
-    const lastScanned = new Date(metadata.last_scanned_at);
-    const now = /* @__PURE__ */ new Date();
-    const hoursSinceLastScan = (now - lastScanned) / (1e3 * 60 * 60);
-    return hoursSinceLastScan >= RESCAN_INTERVAL_HOURS;
+    const response = await fetch(`/api/v1/projects/${projectId}/stats`);
+    if (!response.ok) return null;
+    const data = await response.json();
+    return data;
   } catch (error) {
-    console.error("Error checking scan metadata for project", projectId, error);
+    console.error("Error fetching project stats:", error);
+    return null;
+  }
+}
+async function shouldRescanProject(projectId) {
+  try {
+    const scannedData = await room.collection(SCANNED_PROJECTS_COLLECTION).filter({ project_id: projectId }).getList();
+    if (scannedData.length === 0) {
+      return true;
+    }
+    const lastScan = scannedData[0];
+    const lastScannedTime = new Date(lastScan.last_scanned_at);
+    const hoursSinceLastScan = (Date.now() - lastScannedTime.getTime()) / (1e3 * 60 * 60);
+    if (hoursSinceLastScan < 4) {
+      const params = new URLSearchParams({ first: "1" });
+      const response = await fetch(`/api/v1/projects/${projectId}/comments?${params}`);
+      if (!response.ok) return false;
+      const data = await response.json();
+      const currentCommentCount = data.comments.meta.count || 0;
+      return currentCommentCount > lastScan.last_comment_count;
+    }
+    return true;
+  } catch (error) {
+    console.error("Error checking if should rescan:", error);
     return true;
   }
 }
-async function updateScanMetadata(projectId, tipCommentCount) {
+async function updateScannedProjectRecord(projectId, commentCount) {
   try {
-    await room.collection(SCAN_METADATA_COLLECTION).upsert({
-      id: projectId,
+    await room.collection(SCANNED_PROJECTS_COLLECTION).upsert({
       project_id: projectId,
       last_scanned_at: (/* @__PURE__ */ new Date()).toISOString(),
-      tip_comment_count: tipCommentCount,
-      needs_rescan: false
+      last_comment_count: commentCount
     });
   } catch (error) {
-    console.error("Error updating scan metadata for project", projectId, error);
-  }
-}
-async function markProjectForRescan(projectId) {
-  try {
-    const existingMetadata = await room.collection(SCAN_METADATA_COLLECTION).filter({ project_id: projectId }).getList();
-    if (existingMetadata.length > 0) {
-      await room.collection(SCAN_METADATA_COLLECTION).upsert({
-        id: projectId,
-        project_id: projectId,
-        last_scanned_at: existingMetadata[0].last_scanned_at,
-        tip_comment_count: existingMetadata[0].tip_comment_count,
-        needs_rescan: true
-      });
-    }
-  } catch (error) {
-    console.error("Error marking project for rescan", projectId, error);
+    console.error("Error updating scanned project record:", error);
   }
 }
 async function fetchAllTipComments(projectId, onProgress) {
@@ -59,6 +55,7 @@ async function fetchAllTipComments(projectId, onProgress) {
   let hasNextPage = true;
   let afterCursor = null;
   let pageNum = 0;
+  let totalCommentCount = 0;
   while (hasNextPage) {
     const params = new URLSearchParams({ only_tips: "true", first: "100" });
     if (afterCursor) {
@@ -76,6 +73,9 @@ async function fetchAllTipComments(projectId, onProgress) {
       }
       const data = await response.json();
       const { data: comments, meta } = data.comments;
+      if (pageNum === 0) {
+        totalCommentCount = meta.count || 0;
+      }
       if (comments.length > 0) {
         allComments.push(...comments);
       }
@@ -87,7 +87,7 @@ async function fetchAllTipComments(projectId, onProgress) {
       hasNextPage = false;
     }
   }
-  return allComments;
+  return { comments: allComments, totalCommentCount };
 }
 function processTips(comments) {
   const userTips = /* @__PURE__ */ new Map();
@@ -110,14 +110,15 @@ function processTips(comments) {
   return Array.from(userTips.values());
 }
 async function syncProjectTips(projectId, onProgress) {
-  const shouldScan = await shouldScanProject(projectId);
+  const shouldScan = await shouldRescanProject(projectId);
   if (!shouldScan) {
-    onProgress(`Skipping project ${projectId} (recently scanned)`);
+    onProgress(`Project ${projectId} was recently scanned with no new activity. Skipping.`);
     return;
   }
-  const allTipComments = await fetchAllTipComments(projectId, onProgress);
-  await updateScanMetadata(projectId, allTipComments.length);
+  const result = await fetchAllTipComments(projectId, onProgress);
+  const { comments: allTipComments, totalCommentCount } = result;
   if (allTipComments.length === 0) {
+    await updateScannedProjectRecord(projectId, totalCommentCount);
     return;
   }
   onProgress(`Found ${allTipComments.length} tips in project ${projectId}. Processing...`);
@@ -134,15 +135,48 @@ async function syncProjectTips(projectId, onProgress) {
     });
     await Promise.all(upsertPromises);
   }
+  await updateScannedProjectRecord(projectId, totalCommentCount);
   onProgress(`Synced ${userTotalsInProject.length} users from project ${projectId}.`);
 }
+async function getTopTipProjects(limit = 100) {
+  try {
+    const existingTipProjects = await room.query(`
+      SELECT DISTINCT project_id, SUM(total_tipped) as project_total
+      FROM public.project_tip_contributions_v3
+      GROUP BY project_id
+      ORDER BY SUM(total_tipped) DESC
+      LIMIT ${limit}
+    `).getList();
+    if (existingTipProjects && existingTipProjects.length > 0) {
+      return existingTipProjects.map((p) => ({ project: { id: p.project_id } }));
+    }
+    const params = new URLSearchParams({ first: limit.toString(), posted: "true" });
+    const response = await fetch(`/api/v1/projects?${params}`);
+    if (!response.ok) return [];
+    const data = await response.json();
+    return data.projects.data || [];
+  } catch (error) {
+    console.error("Error getting top tip projects:", error);
+    return [];
+  }
+}
 async function startGlobalScan(onProgress) {
-  onProgress("Starting global scan of all public projects...");
+  onProgress("Starting intelligent scan prioritizing top tipping projects...");
+  const topTipProjects = await getTopTipProjects(50);
+  onProgress(`Found ${topTipProjects.length} high-priority projects to scan first.`);
+  let projectsScanned = 0;
+  for (const item of topTipProjects) {
+    if (item.project && item.project.id) {
+      onProgress(`Scanning high-priority project ${projectsScanned + 1}: ${item.project.id}`);
+      await syncProjectTips(item.project.id, onProgress);
+    }
+    projectsScanned++;
+  }
+  onProgress(`Completed high-priority scan of ${projectsScanned} projects. Starting broader scan...`);
   let hasNextPage = true;
   let afterCursor = null;
-  let projectsScanned = 0;
   while (hasNextPage) {
-    const params = new URLSearchParams({ first: "50" });
+    const params = new URLSearchParams({ first: "30", posted: "true" });
     if (afterCursor) {
       params.append("after", afterCursor);
     }
@@ -156,16 +190,18 @@ async function startGlobalScan(onProgress) {
       const { data: projectItems, meta } = projectData.projects;
       for (const item of projectItems) {
         if (item.project && item.project.id) {
+          const alreadyScanned = topTipProjects.some((tp) => tp.project.id === item.project.id);
+          if (alreadyScanned) continue;
           onProgress(`Scanning project ${projectsScanned + 1}: ${item.project.title || item.project.id}`);
           await syncProjectTips(item.project.id, onProgress);
         }
         projectsScanned++;
       }
-      onProgress(`Scanned a batch of projects. Total scanned so far: ${projectsScanned}.`);
+      onProgress(`Scanned batch. Total projects processed: ${projectsScanned}.`);
       hasNextPage = meta.has_next_page;
       afterCursor = meta.end_cursor;
       if (!hasNextPage) {
-        onProgress("Global scan complete! All public projects have been processed.");
+        onProgress("Global scan complete! All eligible projects have been processed.");
       }
     } catch (error) {
       console.error("Error during global scan:", error);
@@ -189,21 +225,21 @@ function Leaderboard() {
   if (loading && !leaderboard) {
     return /* @__PURE__ */ jsxDEV("div", { className: "text-center p-4", children: "Loading Leaderboard..." }, void 0, false, {
       fileName: "<stdin>",
-      lineNumber: 231,
+      lineNumber: 283,
       columnNumber: 12
     }, this);
   }
   if (!leaderboard || leaderboard.length === 0) {
     return /* @__PURE__ */ jsxDEV("div", { className: "text-center p-4", children: "No tip data found yet. Be the first to contribute!" }, void 0, false, {
       fileName: "<stdin>",
-      lineNumber: 235,
+      lineNumber: 287,
       columnNumber: 12
     }, this);
   }
   return /* @__PURE__ */ jsxDEV("div", { className: "bg-gray-800 shadow-lg rounded-lg p-4 sm:p-6", children: [
     /* @__PURE__ */ jsxDEV("h2", { className: "text-2xl font-bold mb-4 text-center text-amber-300", children: "Top Tippers" }, void 0, false, {
       fileName: "<stdin>",
-      lineNumber: 240,
+      lineNumber: 292,
       columnNumber: 7
     }, this),
     /* @__PURE__ */ jsxDEV("ol", { className: "list-decimal list-inside space-y-3", children: leaderboard.map((entry, index) => /* @__PURE__ */ jsxDEV("li", { className: "p-3 bg-gray-700 rounded-md flex items-center justify-between", children: [
@@ -213,22 +249,22 @@ function Leaderboard() {
           "."
         ] }, void 0, true, {
           fileName: "<stdin>",
-          lineNumber: 245,
+          lineNumber: 297,
           columnNumber: 15
         }, this),
         /* @__PURE__ */ jsxDEV("img", { src: `https://images.websim.com/avatar/${entry.username}`, className: "w-8 h-8 rounded-full mr-3", alt: entry.username }, void 0, false, {
           fileName: "<stdin>",
-          lineNumber: 246,
+          lineNumber: 298,
           columnNumber: 15
         }, this),
         /* @__PURE__ */ jsxDEV("a", { href: `https://websim.com/@${entry.username}`, target: "_blank", rel: "noopener noreferrer", className: "font-semibold hover:underline", children: entry.username }, void 0, false, {
           fileName: "<stdin>",
-          lineNumber: 247,
+          lineNumber: 299,
           columnNumber: 15
         }, this)
       ] }, void 0, true, {
         fileName: "<stdin>",
-        lineNumber: 244,
+        lineNumber: 296,
         columnNumber: 13
       }, this),
       /* @__PURE__ */ jsxDEV("span", { className: "font-bold text-lg text-green-400", children: [
@@ -236,21 +272,21 @@ function Leaderboard() {
         " Credits"
       ] }, void 0, true, {
         fileName: "<stdin>",
-        lineNumber: 249,
+        lineNumber: 301,
         columnNumber: 13
       }, this)
     ] }, entry.tipper_user_id, true, {
       fileName: "<stdin>",
-      lineNumber: 243,
+      lineNumber: 295,
       columnNumber: 11
     }, this)) }, void 0, false, {
       fileName: "<stdin>",
-      lineNumber: 241,
+      lineNumber: 293,
       columnNumber: 7
     }, this)
   ] }, void 0, true, {
     fileName: "<stdin>",
-    lineNumber: 239,
+    lineNumber: 291,
     columnNumber: 5
   }, this);
 }
@@ -279,10 +315,9 @@ function App() {
     const handleNewComment = async (event) => {
       const comment = event.comment;
       if (comment && comment.card_data && comment.card_data.type === "tip_comment") {
-        setStatusMessage("New tip detected! Marking project for rescan...");
+        setStatusMessage("New tip detected! Rescanning project to update leaderboard...");
         const project = await window.websim.getCurrentProject();
         if (project && project.id) {
-          await markProjectForRescan(project.id);
           await syncProjectTips(project.id, setCurrentSyncMessage);
           setStatusMessage("Leaderboard updated with new tip.");
           setTimeout(() => setStatusMessage(""), 5e3);
@@ -304,33 +339,33 @@ function App() {
     /* @__PURE__ */ jsxDEV("div", { className: "text-center my-6", children: [
       /* @__PURE__ */ jsxDEV("h1", { className: "text-4xl font-extrabold text-white tracking-tight", children: "The Great Tip Hunt" }, void 0, false, {
         fileName: "<stdin>",
-        lineNumber: 314,
+        lineNumber: 365,
         columnNumber: 9
       }, this),
       /* @__PURE__ */ jsxDEV("p", { className: "mt-2 text-lg text-gray-400", children: "Finding the most generous users across Websim, one project at a time." }, void 0, false, {
         fileName: "<stdin>",
-        lineNumber: 315,
+        lineNumber: 366,
         columnNumber: 9
       }, this)
     ] }, void 0, true, {
       fileName: "<stdin>",
-      lineNumber: 313,
+      lineNumber: 364,
       columnNumber: 7
     }, this),
     /* @__PURE__ */ jsxDEV("div", { className: "my-4 p-3 bg-gray-900 rounded-lg text-center min-h-[6rem] flex flex-col justify-center items-center", children: [
       /* @__PURE__ */ jsxDEV("p", { className: `transition-opacity duration-500 text-amber-200`, children: statusMessage }, void 0, false, {
         fileName: "<stdin>",
-        lineNumber: 319,
+        lineNumber: 370,
         columnNumber: 9
       }, this),
       /* @__PURE__ */ jsxDEV("p", { className: "text-sm text-gray-400 h-8", children: currentSyncMessage }, void 0, false, {
         fileName: "<stdin>",
-        lineNumber: 322,
+        lineNumber: 373,
         columnNumber: 10
       }, this)
     ] }, void 0, true, {
       fileName: "<stdin>",
-      lineNumber: 318,
+      lineNumber: 369,
       columnNumber: 7
     }, this),
     /* @__PURE__ */ jsxDEV("div", { className: "text-center mb-6", children: /* @__PURE__ */ jsxDEV(
@@ -345,29 +380,29 @@ function App() {
       false,
       {
         fileName: "<stdin>",
-        lineNumber: 326,
+        lineNumber: 377,
         columnNumber: 9
       },
       this
     ) }, void 0, false, {
       fileName: "<stdin>",
-      lineNumber: 325,
+      lineNumber: 376,
       columnNumber: 7
     }, this),
     /* @__PURE__ */ jsxDEV(Leaderboard, {}, void 0, false, {
       fileName: "<stdin>",
-      lineNumber: 335,
+      lineNumber: 386,
       columnNumber: 7
     }, this)
   ] }, void 0, true, {
     fileName: "<stdin>",
-    lineNumber: 312,
+    lineNumber: 363,
     columnNumber: 5
   }, this);
 }
 const root = createRoot(document.getElementById("root"));
 root.render(/* @__PURE__ */ jsxDEV(App, {}, void 0, false, {
   fileName: "<stdin>",
-  lineNumber: 341,
+  lineNumber: 392,
   columnNumber: 13
 }));

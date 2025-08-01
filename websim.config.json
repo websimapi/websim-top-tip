@@ -21,6 +21,10 @@
         "total_tipped": {
           "type": "integer",
           "description": "The total amount of credits tipped by the user in the project."
+        },
+        "project_owner_id": {
+          "type": "uuid",
+          "description": "The ID of the user who owns/created the project."
         }
       },
       "scanned_projects": {

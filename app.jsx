@@ -1,0 +1,230 @@
+import { jsxDEV } from "react/jsx-dev-runtime";
+import React, { useState, useEffect } from "react";
+import { createRoot } from "react-dom/client";
+import { WebsimSocket, useQuery } from "@websim/use-query";
+const room = new WebsimSocket();
+const COLLECTION_NAME = "project_tip_contributions_v1";
+async function fetchAllTipComments(projectId, onProgress) {
+  let allComments = [];
+  let hasNextPage = true;
+  let afterCursor = null;
+  let pageNum = 0;
+  while (hasNextPage) {
+    const params = new URLSearchParams({ only_tips: "true", first: "100" });
+    if (afterCursor) {
+      params.append("after", afterCursor);
+    }
+    try {
+      const response = await fetch(`/api/v1/projects/${projectId}/comments?${params}`);
+      if (!response.ok) {
+        console.error("Failed to fetch comments:", response.statusText);
+        break;
+      }
+      const data = await response.json();
+      const { data: comments, meta } = data.comments;
+      if (comments.length > 0) {
+        allComments.push(...comments);
+      }
+      hasNextPage = meta.has_next_page;
+      afterCursor = meta.end_cursor;
+      pageNum++;
+      onProgress(`Scanning page ${pageNum}... Found ${allComments.length} total tips so far.`);
+    } catch (error) {
+      console.error("Error fetching comments:", error);
+      hasNextPage = false;
+    }
+  }
+  return allComments;
+}
+function processTips(comments) {
+  const userTips = /* @__PURE__ */ new Map();
+  comments.forEach((item) => {
+    const comment = item.comment;
+    if (comment && comment.author && comment.card_data && comment.card_data.type === "tip_comment") {
+      const { author, card_data } = comment;
+      const currentTotal = userTips.get(author.id) || { total_tipped: 0, username: author.username, user_id: author.id };
+      currentTotal.total_tipped += card_data.credits_spent;
+      userTips.set(author.id, currentTotal);
+    }
+  });
+  return Array.from(userTips.values());
+}
+async function syncProjectTips(projectId, onProgress) {
+  onProgress("Starting scan for tips in this project...");
+  const allTipComments = await fetchAllTipComments(projectId, onProgress);
+  onProgress(`Scan complete. Found ${allTipComments.length} tips. Processing...`);
+  const userTotalsInProject = processTips(allTipComments);
+  onProgress(`Processed tips for ${userTotalsInProject.length} users. Syncing with global leaderboard...`);
+  if (userTotalsInProject.length > 0) {
+    const upsertPromises = userTotalsInProject.map((userTotal) => {
+      return room.collection(COLLECTION_NAME).upsert({
+        id: `${projectId}-${userTotal.user_id}`,
+        project_id: projectId,
+        user_id: userTotal.user_id,
+        total_tipped: userTotal.total_tipped
+      });
+    });
+    await Promise.all(upsertPromises);
+  }
+  onProgress("Sync complete! Leaderboard is up to date with tips from this project.");
+}
+function Leaderboard() {
+  const leaderboardQuery = `
+    SELECT
+      ptc.user_id,
+      SUM(ptc.total_tipped) as grand_total,
+      u.username
+    FROM public.${COLLECTION_NAME} ptc
+    JOIN public.user u ON u.id = ptc.user_id
+    GROUP BY ptc.user_id, u.username
+    ORDER BY grand_total DESC
+    LIMIT 20
+  `;
+  const { data: leaderboard, loading } = useQuery(room.query(leaderboardQuery));
+  if (loading && !leaderboard) {
+    return /* @__PURE__ */ jsxDEV("div", { className: "text-center p-4", children: "Loading Leaderboard..." }, void 0, false, {
+      fileName: "<stdin>",
+      lineNumber: 102,
+      columnNumber: 12
+    }, this);
+  }
+  if (!leaderboard || leaderboard.length === 0) {
+    return /* @__PURE__ */ jsxDEV("div", { className: "text-center p-4", children: "No tip data found yet. Be the first to contribute!" }, void 0, false, {
+      fileName: "<stdin>",
+      lineNumber: 106,
+      columnNumber: 12
+    }, this);
+  }
+  return /* @__PURE__ */ jsxDEV("div", { className: "bg-gray-800 shadow-lg rounded-lg p-4 sm:p-6", children: [
+    /* @__PURE__ */ jsxDEV("h2", { className: "text-2xl font-bold mb-4 text-center text-amber-300", children: "Top Tippers" }, void 0, false, {
+      fileName: "<stdin>",
+      lineNumber: 111,
+      columnNumber: 7
+    }, this),
+    /* @__PURE__ */ jsxDEV("ol", { className: "list-decimal list-inside space-y-3", children: leaderboard.map((entry, index) => /* @__PURE__ */ jsxDEV("li", { className: "p-3 bg-gray-700 rounded-md flex items-center justify-between", children: [
+      /* @__PURE__ */ jsxDEV("div", { className: "flex items-center", children: [
+        /* @__PURE__ */ jsxDEV("span", { className: "text-lg font-bold mr-3 text-amber-400", children: [
+          index + 1,
+          "."
+        ] }, void 0, true, {
+          fileName: "<stdin>",
+          lineNumber: 116,
+          columnNumber: 15
+        }, this),
+        /* @__PURE__ */ jsxDEV("img", { src: `https://images.websim.com/avatar/${entry.username}`, className: "w-8 h-8 rounded-full mr-3", alt: entry.username }, void 0, false, {
+          fileName: "<stdin>",
+          lineNumber: 117,
+          columnNumber: 15
+        }, this),
+        /* @__PURE__ */ jsxDEV("a", { href: `https://websim.com/@${entry.username}`, target: "_blank", rel: "noopener noreferrer", className: "font-semibold hover:underline", children: entry.username }, void 0, false, {
+          fileName: "<stdin>",
+          lineNumber: 118,
+          columnNumber: 15
+        }, this)
+      ] }, void 0, true, {
+        fileName: "<stdin>",
+        lineNumber: 115,
+        columnNumber: 13
+      }, this),
+      /* @__PURE__ */ jsxDEV("span", { className: "font-bold text-lg text-green-400", children: [
+        entry.grand_total.toLocaleString(),
+        " Credits"
+      ] }, void 0, true, {
+        fileName: "<stdin>",
+        lineNumber: 120,
+        columnNumber: 13
+      }, this)
+    ] }, entry.user_id, true, {
+      fileName: "<stdin>",
+      lineNumber: 114,
+      columnNumber: 11
+    }, this)) }, void 0, false, {
+      fileName: "<stdin>",
+      lineNumber: 112,
+      columnNumber: 7
+    }, this)
+  ] }, void 0, true, {
+    fileName: "<stdin>",
+    lineNumber: 110,
+    columnNumber: 5
+  }, this);
+}
+function App() {
+  const [statusMessage, setStatusMessage] = useState("Initializing...");
+  const [hasSynced, setHasSynced] = useState(false);
+  useEffect(() => {
+    async function init() {
+      try {
+        const project = await window.websim.getCurrentProject();
+        if (!project || !project.id) {
+          setStatusMessage("Could not get current project info.");
+          return;
+        }
+        await syncProjectTips(project.id, setStatusMessage);
+        setHasSynced(true);
+        setTimeout(() => setStatusMessage(""), 5e3);
+      } catch (e) {
+        console.error(e);
+        setStatusMessage("An error occurred during initialization.");
+      }
+    }
+    init();
+    const handleNewComment = async (event) => {
+      const comment = event.comment;
+      if (comment && comment.card_data && comment.card_data.type === "tip_comment") {
+        setStatusMessage("New tip detected! Rescanning project to update leaderboard...");
+        setHasSynced(false);
+        const project = await window.websim.getCurrentProject();
+        if (project && project.id) {
+          await syncProjectTips(project.id, setStatusMessage);
+          setHasSynced(true);
+          setTimeout(() => setStatusMessage(""), 5e3);
+        }
+      }
+    };
+    window.websim.addEventListener("comment:created", handleNewComment);
+    return () => window.websim.removeEventListener("comment:created", handleNewComment);
+  }, []);
+  return /* @__PURE__ */ jsxDEV("div", { className: "container mx-auto p-4 font-sans", children: [
+    /* @__PURE__ */ jsxDEV("div", { className: "text-center my-6", children: [
+      /* @__PURE__ */ jsxDEV("h1", { className: "text-4xl font-extrabold text-white tracking-tight", children: "The Great Tip Hunt" }, void 0, false, {
+        fileName: "<stdin>",
+        lineNumber: 174,
+        columnNumber: 9
+      }, this),
+      /* @__PURE__ */ jsxDEV("p", { className: "mt-2 text-lg text-gray-400", children: "Finding the most generous users across Websim, one project at a time." }, void 0, false, {
+        fileName: "<stdin>",
+        lineNumber: 175,
+        columnNumber: 9
+      }, this)
+    ] }, void 0, true, {
+      fileName: "<stdin>",
+      lineNumber: 173,
+      columnNumber: 7
+    }, this),
+    /* @__PURE__ */ jsxDEV("div", { className: "my-4 p-3 bg-gray-900 rounded-lg text-center", children: /* @__PURE__ */ jsxDEV("p", { className: `transition-opacity duration-500 ${!hasSynced || statusMessage ? "opacity-100" : "opacity-0"} text-amber-200`, children: statusMessage || "Syncing..." }, void 0, false, {
+      fileName: "<stdin>",
+      lineNumber: 179,
+      columnNumber: 9
+    }, this) }, void 0, false, {
+      fileName: "<stdin>",
+      lineNumber: 178,
+      columnNumber: 7
+    }, this),
+    /* @__PURE__ */ jsxDEV(Leaderboard, {}, void 0, false, {
+      fileName: "<stdin>",
+      lineNumber: 184,
+      columnNumber: 7
+    }, this)
+  ] }, void 0, true, {
+    fileName: "<stdin>",
+    lineNumber: 172,
+    columnNumber: 5
+  }, this);
+}
+const root = createRoot(document.getElementById("root"));
+root.render(/* @__PURE__ */ jsxDEV(App, {}, void 0, false, {
+  fileName: "<stdin>",
+  lineNumber: 190,
+  columnNumber: 13
+}));

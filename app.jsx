@@ -1033,6 +1033,8 @@ function App() {
   const [currentSyncMessage, setCurrentSyncMessage] = useState("");
   const [isScanning, setIsScanning] = useState(false);
   const [selectedUser, setSelectedUser] = useState(null);
+  const [projectInput, setProjectInput] = useState("");
+  const [isScanningProject, setIsScanningProject] = useState(false);
   useEffect(() => {
     async function init() {
       try {
@@ -1080,68 +1082,166 @@ function App() {
     setIsScanning(false);
     setTimeout(() => setStatusMessage(""), 5e3);
   };
+  const parseProjectIdentifier = (input) => {
+    if (!input) return null;
+    const cleaned = input.trim();
+    const urlMatch = cleaned.match(/websim\.com\/p\/([^/?#]+)/);
+    if (urlMatch) {
+      return urlMatch[1];
+    }
+    const slugMatch = cleaned.match(/^\/p\/([^/?#]+)$/);
+    if (slugMatch) {
+      return slugMatch[1];
+    }
+    const partialSlugMatch = cleaned.match(/^\/p\/([^/?#]+)/);
+    if (partialSlugMatch) {
+      return partialSlugMatch[1];
+    }
+    return cleaned;
+  };
+  const handleScanProject = async () => {
+    const projectId = parseProjectIdentifier(projectInput);
+    if (!projectId) {
+      setStatusMessage("Please enter a valid project ID, URL, or URL slug.");
+      setTimeout(() => setStatusMessage(""), 3e3);
+      return;
+    }
+    setIsScanningProject(true);
+    setStatusMessage(`Scanning project ${projectId} for tip data...`);
+    try {
+      await syncProjectTips(projectId, setCurrentSyncMessage);
+      setStatusMessage(`Successfully scanned project ${projectId}.`);
+      setProjectInput("");
+    } catch (error) {
+      console.error("Error scanning project:", error);
+      setStatusMessage(`Error scanning project ${projectId}.`);
+    } finally {
+      setIsScanningProject(false);
+      setTimeout(() => setStatusMessage(""), 5e3);
+    }
+  };
   return /* @__PURE__ */ jsxDEV("div", { className: "container mx-auto p-4 font-sans", children: [
     /* @__PURE__ */ jsxDEV("div", { className: "text-center my-6", children: [
       /* @__PURE__ */ jsxDEV("h1", { className: "text-4xl font-extrabold text-white tracking-tight", children: "The Great Tip Hunt" }, void 0, false, {
         fileName: "<stdin>",
-        lineNumber: 839,
+        lineNumber: 893,
         columnNumber: 9
       }, this),
       /* @__PURE__ */ jsxDEV("p", { className: "mt-2 text-lg text-gray-400", children: "Finding the most generous users across Websim, one project at a time." }, void 0, false, {
         fileName: "<stdin>",
-        lineNumber: 840,
+        lineNumber: 894,
         columnNumber: 9
       }, this)
     ] }, void 0, true, {
       fileName: "<stdin>",
-      lineNumber: 838,
+      lineNumber: 892,
       columnNumber: 7
     }, this),
     /* @__PURE__ */ jsxDEV("div", { className: "my-4 p-3 bg-gray-900 rounded-lg text-center min-h-[6rem] flex flex-col justify-center items-center", children: [
       /* @__PURE__ */ jsxDEV("p", { className: `transition-opacity duration-500 text-amber-200`, children: statusMessage }, void 0, false, {
         fileName: "<stdin>",
-        lineNumber: 844,
+        lineNumber: 898,
         columnNumber: 9
       }, this),
       /* @__PURE__ */ jsxDEV("p", { className: "text-sm text-gray-400 h-8", children: currentSyncMessage }, void 0, false, {
         fileName: "<stdin>",
-        lineNumber: 847,
+        lineNumber: 901,
         columnNumber: 10
       }, this)
     ] }, void 0, true, {
       fileName: "<stdin>",
-      lineNumber: 843,
+      lineNumber: 897,
       columnNumber: 7
     }, this),
-    /* @__PURE__ */ jsxDEV("div", { className: "text-center mb-6", children: /* @__PURE__ */ jsxDEV(
-      "button",
-      {
-        onClick: handleStartScan,
-        disabled: isScanning,
-        className: "bg-amber-500 hover:bg-amber-600 text-gray-900 font-bold py-2 px-4 rounded-lg transition-all duration-300 disabled:bg-gray-600 disabled:cursor-not-allowed disabled:text-gray-400",
-        children: isScanning ? "Scanning All Projects..." : "Start Global Tip Scan"
-      },
-      void 0,
-      false,
-      {
+    /* @__PURE__ */ jsxDEV("div", { className: "text-center mb-6 space-y-4", children: [
+      /* @__PURE__ */ jsxDEV(
+        "button",
+        {
+          onClick: handleStartScan,
+          disabled: isScanning,
+          className: "bg-amber-500 hover:bg-amber-600 text-gray-900 font-bold py-2 px-4 rounded-lg transition-all duration-300 disabled:bg-gray-600 disabled:cursor-not-allowed disabled:text-gray-400",
+          children: isScanning ? "Scanning All Projects..." : "Start Global Tip Scan"
+        },
+        void 0,
+        false,
+        {
+          fileName: "<stdin>",
+          lineNumber: 905,
+          columnNumber: 9
+        },
+        this
+      ),
+      /* @__PURE__ */ jsxDEV("div", { className: "bg-gray-800 rounded-lg p-4 max-w-md mx-auto", children: [
+        /* @__PURE__ */ jsxDEV("h3", { className: "text-lg font-semibold text-white mb-3", children: "Scan Individual Project" }, void 0, false, {
+          fileName: "<stdin>",
+          lineNumber: 915,
+          columnNumber: 11
+        }, this),
+        /* @__PURE__ */ jsxDEV("div", { className: "flex flex-col sm:flex-row gap-2", children: [
+          /* @__PURE__ */ jsxDEV(
+            "input",
+            {
+              type: "text",
+              placeholder: "Project ID, URL, or /p/slug",
+              value: projectInput,
+              onChange: (e) => setProjectInput(e.target.value),
+              className: "flex-1 px-3 py-2 bg-gray-700 text-white rounded border border-gray-600 focus:outline-none focus:border-amber-500 text-sm",
+              disabled: isScanningProject
+            },
+            void 0,
+            false,
+            {
+              fileName: "<stdin>",
+              lineNumber: 917,
+              columnNumber: 13
+            },
+            this
+          ),
+          /* @__PURE__ */ jsxDEV(
+            "button",
+            {
+              onClick: handleScanProject,
+              disabled: isScanningProject || !projectInput.trim(),
+              className: "bg-blue-600 hover:bg-blue-700 text-white font-bold py-2 px-4 rounded transition-all duration-300 disabled:bg-gray-600 disabled:cursor-not-allowed whitespace-nowrap",
+              children: isScanningProject ? "Scanning..." : "Scan Project"
+            },
+            void 0,
+            false,
+            {
+              fileName: "<stdin>",
+              lineNumber: 925,
+              columnNumber: 13
+            },
+            this
+          )
+        ] }, void 0, true, {
+          fileName: "<stdin>",
+          lineNumber: 916,
+          columnNumber: 11
+        }, this),
+        /* @__PURE__ */ jsxDEV("p", { className: "text-xs text-gray-400 mt-2", children: 'Enter a project ID, full WebSim URL, or URL slug (e.g., "/p/abc123")' }, void 0, false, {
+          fileName: "<stdin>",
+          lineNumber: 933,
+          columnNumber: 11
+        }, this)
+      ] }, void 0, true, {
         fileName: "<stdin>",
-        lineNumber: 851,
+        lineNumber: 914,
         columnNumber: 9
-      },
-      this
-    ) }, void 0, false, {
+      }, this)
+    ] }, void 0, true, {
       fileName: "<stdin>",
-      lineNumber: 850,
+      lineNumber: 904,
       columnNumber: 7
     }, this),
     /* @__PURE__ */ jsxDEV(TopStats, { onUserClick: handleUserClick }, void 0, false, {
       fileName: "<stdin>",
-      lineNumber: 860,
+      lineNumber: 939,
       columnNumber: 7
     }, this),
     /* @__PURE__ */ jsxDEV(Leaderboard, { onUserClick: handleUserClick }, void 0, false, {
       fileName: "<stdin>",
-      lineNumber: 862,
+      lineNumber: 941,
       columnNumber: 7
     }, this),
     selectedUser && /* @__PURE__ */ jsxDEV(
@@ -1155,20 +1255,20 @@ function App() {
       false,
       {
         fileName: "<stdin>",
-        lineNumber: 866,
+        lineNumber: 945,
         columnNumber: 9
       },
       this
     )
   ] }, void 0, true, {
     fileName: "<stdin>",
-    lineNumber: 837,
+    lineNumber: 891,
     columnNumber: 5
   }, this);
 }
 const root = createRoot(document.getElementById("root"));
 root.render(/* @__PURE__ */ jsxDEV(App, {}, void 0, false, {
   fileName: "<stdin>",
-  lineNumber: 877,
+  lineNumber: 956,
   columnNumber: 13
 }));

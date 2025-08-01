@@ -27,7 +27,7 @@ async function shouldScanProject(projectId, onProgress) {
     const lastScannedTime = new Date(lastScan.last_scanned_at);
     const now = /* @__PURE__ */ new Date();
     const hoursSinceLastScan = (now - lastScannedTime) / (1e3 * 60 * 60);
-    if (hoursSinceLastScan > 6) {
+    if (hoursSinceLastScan > 24) {
       onProgress(`Project ${projectId} hasn't been scanned in ${Math.round(hoursSinceLastScan)} hours. Rescanning...`);
       return true;
     }

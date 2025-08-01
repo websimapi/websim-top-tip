@@ -212,11 +212,8 @@ function App() {
         }
         setStatusMessage("Syncing tips for the current project...");
         await syncProjectTips(project.id, setCurrentSyncMessage);
-        setStatusMessage("Current project synced. Starting background scan of all projects...");
-        startGlobalScan(setCurrentSyncMessage).then(() => {
-          setStatusMessage("Global scan finished.");
-          setTimeout(() => setStatusMessage(""), 5e3);
-        });
+        setStatusMessage("Current project synced. Ready to scan all projects.");
+        setTimeout(() => setStatusMessage(""), 5e3);
       } catch (e) {
         console.error(e);
         setStatusMessage("An error occurred during initialization.");
@@ -250,33 +247,33 @@ function App() {
     /* @__PURE__ */ jsxDEV("div", { className: "text-center my-6", children: [
       /* @__PURE__ */ jsxDEV("h1", { className: "text-4xl font-extrabold text-white tracking-tight", children: "The Great Tip Hunt" }, void 0, false, {
         fileName: "<stdin>",
-        lineNumber: 246,
+        lineNumber: 241,
         columnNumber: 9
       }, this),
       /* @__PURE__ */ jsxDEV("p", { className: "mt-2 text-lg text-gray-400", children: "Finding the most generous users across Websim, one project at a time." }, void 0, false, {
         fileName: "<stdin>",
-        lineNumber: 247,
+        lineNumber: 242,
         columnNumber: 9
       }, this)
     ] }, void 0, true, {
       fileName: "<stdin>",
-      lineNumber: 245,
+      lineNumber: 240,
       columnNumber: 7
     }, this),
     /* @__PURE__ */ jsxDEV("div", { className: "my-4 p-3 bg-gray-900 rounded-lg text-center min-h-[6rem] flex flex-col justify-center items-center", children: [
       /* @__PURE__ */ jsxDEV("p", { className: `transition-opacity duration-500 text-amber-200`, children: statusMessage }, void 0, false, {
         fileName: "<stdin>",
-        lineNumber: 251,
+        lineNumber: 246,
         columnNumber: 9
       }, this),
       /* @__PURE__ */ jsxDEV("p", { className: "text-sm text-gray-400 h-8", children: currentSyncMessage }, void 0, false, {
         fileName: "<stdin>",
-        lineNumber: 254,
+        lineNumber: 249,
         columnNumber: 10
       }, this)
     ] }, void 0, true, {
       fileName: "<stdin>",
-      lineNumber: 250,
+      lineNumber: 245,
       columnNumber: 7
     }, this),
     /* @__PURE__ */ jsxDEV("div", { className: "text-center mb-6", children: /* @__PURE__ */ jsxDEV(
@@ -291,29 +288,29 @@ function App() {
       false,
       {
         fileName: "<stdin>",
-        lineNumber: 258,
+        lineNumber: 253,
         columnNumber: 9
       },
       this
     ) }, void 0, false, {
       fileName: "<stdin>",
-      lineNumber: 257,
+      lineNumber: 252,
       columnNumber: 7
     }, this),
     /* @__PURE__ */ jsxDEV(Leaderboard, {}, void 0, false, {
       fileName: "<stdin>",
-      lineNumber: 267,
+      lineNumber: 262,
       columnNumber: 7
     }, this)
   ] }, void 0, true, {
     fileName: "<stdin>",
-    lineNumber: 244,
+    lineNumber: 239,
     columnNumber: 5
   }, this);
 }
 const root = createRoot(document.getElementById("root"));
 root.render(/* @__PURE__ */ jsxDEV(App, {}, void 0, false, {
   fileName: "<stdin>",
-  lineNumber: 273,
+  lineNumber: 268,
   columnNumber: 13
 }));

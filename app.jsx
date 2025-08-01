@@ -574,7 +574,7 @@ function Leaderboard() {
         lineNumber: 559,
         columnNumber: 11
       }, this),
-      /* @__PURE__ */ jsxDEV("div", { className: "text-center p-4", children: searchTerm ? /* @__PURE__ */ jsxDEV("div", { className: "space-y-3", children: [
+      /* @__PURE__ */ jsxDEV("div", { className: "text-center p-4", children: searchTerm ? /* @__PURE__ */ jsxDEV("div", { className: "flex items-center justify-between", children: [
         /* @__PURE__ */ jsxDEV("p", { children: [
           'No tippers found matching "',
           searchTerm,

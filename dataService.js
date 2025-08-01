@@ -308,3 +308,19 @@ export async function scanUserTipsAcrossProjects(userId, username, onProgress) {
   onProgress(`Scan complete! Found ${tipsFound} new tip records for ${username} across ${projectsScanned} projects.`);
   return tipsFound;
 }
+
+export async function startGlobalScan(onProgress) {
+  onProgress("Getting top tip projects...");
+  const topProjects = await getTopTipProjects(50);
+  
+  let scannedCount = 0;
+  for (const item of topProjects) {
+    if (item.project && item.project.id) {
+      scannedCount++;
+      onProgress(`Scanning project ${scannedCount}/${topProjects.length}: ${item.project.id}`);
+      await syncProjectTips(item.project.id, () => {});
+    }
+  }
+  
+  onProgress(`Global scan complete! Scanned ${scannedCount} projects.`);
+}

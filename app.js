@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { createRoot } from 'react-dom/client';
 import { WebsimSocket } from '@websim/use-query';
-import { initializeRoom, syncProjectTips } from './dataService.js';
+import { initializeRoom, syncProjectTips, startGlobalScan } from './dataService.js';
 import { Leaderboard, initializeLeaderboardRoom } from './components/Leaderboard.js';
 import { initializeProjectTipDetailsRoom } from './components/ProjectTipDetails.js';
 

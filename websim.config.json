@@ -23,6 +23,32 @@
           "description": "The total amount of credits tipped by the user in the project."
         }
       },
+      "individual_tip_comments": {
+        "comment_id": {
+          "type": "text",
+          "description": "The comment ID (primary key)"
+        },
+        "project_id": {
+          "type": "text",
+          "description": "The ID of the project where the tip was made."
+        },
+        "tipper_user_id": {
+          "type": "uuid",
+          "description": "The ID of the user who tipped."
+        },
+        "username": {
+          "type": "text",
+          "description": "The username of the user who tipped."
+        },
+        "credits_spent": {
+          "type": "integer",
+          "description": "The amount of credits tipped in this single comment."
+        },
+        "comment_created_at": {
+          "type": "timestamptz",
+          "description": "When the tip comment was created."
+        }
+      },
       "scanned_projects": {
         "project_id": {
           "type": "text",
@@ -30,7 +56,7 @@
         },
         "last_scanned_at": {
           "type": "timestamptz",
-          "description": "When this project was last scanned"
+          "description": "When this project was scanned"
         },
         "last_comment_count": {
           "type": "integer",

@@ -248,9 +248,8 @@ function ProjectTipDetails({ userId, username, onClose }) {
   const [refreshTrigger, setRefreshTrigger] = useState(0);
   const { data: projectTips, loading } = useQuery(room.query(
     "SELECT ptc.project_id, ptc.total_tipped FROM public.project_tip_contributions_v3 ptc WHERE ptc.tipper_user_id = $1 ORDER BY ptc.total_tipped DESC",
-    [userId, refreshTrigger]
-    // Add refreshTrigger as dependency to force re-run
-  ));
+    [userId]
+  ), [refreshTrigger]);
   const handleScanForMissingTips = async () => {
     setIsScanning(true);
     setScanMessage("Starting scan for missing tips...");

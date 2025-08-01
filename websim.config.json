@@ -34,15 +34,15 @@
         },
         "last_scanned_at": {
           "type": "timestamptz",
-          "description": "When this project was last scanned for tips."
+          "description": "When the project was last scanned for tips."
         },
-        "last_comment_count": {
+        "tip_comment_count": {
           "type": "integer",
-          "description": "Total number of comments when last scanned."
+          "description": "Number of tip comments found during last scan."
         },
-        "last_tip_count": {
-          "type": "integer",
-          "description": "Total number of tip comments when last scanned."
+        "needs_rescan": {
+          "type": "boolean",
+          "description": "Flag to force rescan on next opportunity."
         }
       }
     }

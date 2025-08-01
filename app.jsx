@@ -114,7 +114,7 @@ function Leaderboard() {
   const leaderboardQuery = `
     SELECT
       ptc.user_id,
-      SUM(ptc.total_tipped) as grand_total,
+      SUM(CAST(ptc.total_tipped AS INTEGER)) as grand_total,
       u.username
     FROM public.${COLLECTION_NAME} ptc
     JOIN public.user u ON u.id = ptc.user_id

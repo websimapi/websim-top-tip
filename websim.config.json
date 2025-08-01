@@ -1,0 +1,25 @@
+{
+  "database": {
+    "schema": {
+      "project_tip_contributions_v1": {
+        "id": {
+          "type": "text",
+          "description": "Primary key: projectId-userId"
+        },
+        "project_id": {
+          "type": "text",
+          "description": "The ID of the project where the tips were made."
+        },
+        "user_id": {
+          "type": "uuid",
+          "description": "The ID of the user who tipped."
+        },
+        "total_tipped": {
+          "type": "integer",
+          "description": "The total amount of credits tipped by the user in the project."
+        }
+      }
+    }
+  }
+}
+

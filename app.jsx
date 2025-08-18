@@ -1073,6 +1073,9 @@ function App() {
   const [isScanningProject, setIsScanningProject] = useState(false);
   const [isScanningMyself, setIsScanningMyself] = useState(false);
   const [myScanMessage, setMyScanMessage] = useState("");
+  const [userScanInput, setUserScanInput] = useState("");
+  const [isScanningUser, setIsScanningUser] = useState(false);
+  const [userScanMessage, setUserScanMessage] = useState("");
   useEffect(() => {
     async function init() {
       try {
@@ -1203,16 +1206,66 @@ function App() {
       }, 3e3);
     }
   };
+  const handleScanUser = async () => {
+    const username = userScanInput.trim();
+    if (!username) {
+      setUserScanMessage("Please enter a username.");
+      setTimeout(() => setUserScanMessage(""), 3e3);
+      return;
+    }
+    setIsScanningUser(true);
+    setUserScanMessage(`Looking up user "${username}"...`);
+    try {
+      const response = await fetch(`/api/v1/users/${username}`);
+      if (!response.ok) {
+        setUserScanMessage(`User "${username}" not found on WebSim.`);
+        setTimeout(() => {
+          setUserScanMessage("");
+          setIsScanningUser(false);
+        }, 3e3);
+        return;
+      }
+      const userData = await response.json();
+      const userId = userData.user.id;
+      setUserScanMessage(`Found user "${username}". Starting comprehensive tip scan across all projects...`);
+      const tipsFound = await scanUserTipsAcrossProjects(userId, username, setUserScanMessage);
+      if (tipsFound > 0) {
+        setUserScanMessage(`Comprehensive scan complete! Found ${tipsFound} tip records for ${username}. Opening their tip data...`);
+        setTimeout(() => {
+          setSelectedUser({
+            tipper_user_id: userId,
+            username
+          });
+          setUserScanMessage("");
+          setIsScanningUser(false);
+          setUserScanInput("");
+        }, 2e3);
+      } else {
+        setUserScanMessage(`Comprehensive scan complete! No tip data found for ${username}.`);
+        setTimeout(() => {
+          setUserScanMessage("");
+          setIsScanningUser(false);
+        }, 3e3);
+      }
+    } catch (error) {
+      console.error("Error during user scan:", error);
+      setUserScanMessage("Error occurred during user tip scan.");
+      setTimeout(() => {
+        setUserScanMessage("");
+        setIsScanningUser(false);
+      }, 3e3);
+    }
+  };
   return /* @__PURE__ */ jsxDEV("div", { className: "container mx-auto p-4 font-sans", children: [
     /* @__PURE__ */ jsxDEV("div", { className: "text-center my-6 relative", children: [
       /* @__PURE__ */ jsxDEV("h1", { className: "text-4xl font-extrabold text-white tracking-tight", children: "The Great Tip Hunt" }, void 0, false, {
         fileName: "<stdin>",
-        lineNumber: 1e3,
+        lineNumber: 1065,
         columnNumber: 9
       }, this),
       /* @__PURE__ */ jsxDEV("p", { className: "mt-2 text-lg text-gray-400", children: "Finding the most generous users across Websim, one project at a time." }, void 0, false, {
         fileName: "<stdin>",
-        lineNumber: 1001,
+        lineNumber: 1066,
         columnNumber: 9
       }, this),
       /* @__PURE__ */ jsxDEV("div", { className: "absolute top-0 right-0", children: /* @__PURE__ */ jsxDEV(
@@ -1227,58 +1280,36 @@ function App() {
         false,
         {
           fileName: "<stdin>",
-          lineNumber: 1005,
+          lineNumber: 1070,
           columnNumber: 11
         },
         this
       ) }, void 0, false, {
         fileName: "<stdin>",
-        lineNumber: 1004,
+        lineNumber: 1069,
         columnNumber: 9
       }, this)
     ] }, void 0, true, {
       fileName: "<stdin>",
-      lineNumber: 999,
+      lineNumber: 1064,
       columnNumber: 7
     }, this),
     myScanMessage && /* @__PURE__ */ jsxDEV("div", { className: "mb-4 p-3 bg-purple-900 bg-opacity-50 rounded-lg border border-purple-600", children: /* @__PURE__ */ jsxDEV("div", { className: "text-sm text-purple-200 text-center", children: myScanMessage }, void 0, false, {
       fileName: "<stdin>",
-      lineNumber: 1018,
+      lineNumber: 1083,
       columnNumber: 11
     }, this) }, void 0, false, {
       fileName: "<stdin>",
-      lineNumber: 1017,
+      lineNumber: 1082,
       columnNumber: 9
     }, this),
-    (isScanning || currentSyncMessage) && /* @__PURE__ */ jsxDEV("div", { className: "mb-4 p-3 bg-amber-900 bg-opacity-50 rounded-lg border border-amber-600", children: /* @__PURE__ */ jsxDEV("div", { className: "text-sm text-amber-200 text-center", children: [
-      isScanning && /* @__PURE__ */ jsxDEV("div", { className: "flex items-center justify-center mb-2", children: [
-        /* @__PURE__ */ jsxDEV("div", { className: "animate-spin rounded-full h-4 w-4 border-b-2 border-amber-400 mr-2" }, void 0, false, {
-          fileName: "<stdin>",
-          lineNumber: 1030,
-          columnNumber: 17
-        }, this),
-        /* @__PURE__ */ jsxDEV("span", { className: "font-semibold", children: "Global Scan in Progress..." }, void 0, false, {
-          fileName: "<stdin>",
-          lineNumber: 1031,
-          columnNumber: 17
-        }, this)
-      ] }, void 0, true, {
-        fileName: "<stdin>",
-        lineNumber: 1029,
-        columnNumber: 15
-      }, this),
-      currentSyncMessage && /* @__PURE__ */ jsxDEV("div", { className: "text-xs text-amber-300", children: currentSyncMessage }, void 0, false, {
-        fileName: "<stdin>",
-        lineNumber: 1035,
-        columnNumber: 15
-      }, this)
-    ] }, void 0, true, {
+    userScanMessage && /* @__PURE__ */ jsxDEV("div", { className: "mb-4 p-3 bg-green-900 bg-opacity-50 rounded-lg border border-green-600", children: /* @__PURE__ */ jsxDEV("div", { className: "text-sm text-green-200 text-center", children: userScanMessage }, void 0, false, {
       fileName: "<stdin>",
-      lineNumber: 1027,
+      lineNumber: 1092,
       columnNumber: 11
     }, this) }, void 0, false, {
       fileName: "<stdin>",
-      lineNumber: 1026,
+      lineNumber: 1091,
       columnNumber: 9
     }, this),
     /* @__PURE__ */ jsxDEV("div", { className: "text-center mb-6 space-y-4", children: [
@@ -1294,7 +1325,7 @@ function App() {
         false,
         {
           fileName: "<stdin>",
-          lineNumber: 1044,
+          lineNumber: 1099,
           columnNumber: 9
         },
         this
@@ -1302,7 +1333,7 @@ function App() {
       /* @__PURE__ */ jsxDEV("div", { className: "bg-gray-800 rounded-lg p-4 max-w-md mx-auto", children: [
         /* @__PURE__ */ jsxDEV("h3", { className: "text-lg font-semibold text-white mb-3", children: "Scan Individual Project" }, void 0, false, {
           fileName: "<stdin>",
-          lineNumber: 1054,
+          lineNumber: 1109,
           columnNumber: 11
         }, this),
         /* @__PURE__ */ jsxDEV("div", { className: "flex flex-col sm:flex-row gap-2", children: [
@@ -1320,7 +1351,7 @@ function App() {
             false,
             {
               fileName: "<stdin>",
-              lineNumber: 1056,
+              lineNumber: 1111,
               columnNumber: 13
             },
             this
@@ -1337,39 +1368,97 @@ function App() {
             false,
             {
               fileName: "<stdin>",
-              lineNumber: 1064,
+              lineNumber: 1119,
               columnNumber: 13
             },
             this
           )
         ] }, void 0, true, {
           fileName: "<stdin>",
-          lineNumber: 1055,
+          lineNumber: 1110,
           columnNumber: 11
         }, this),
         /* @__PURE__ */ jsxDEV("p", { className: "text-xs text-gray-400 mt-2", children: 'Enter a project ID, full WebSim URL, or URL slug (e.g., "/p/abc123")' }, void 0, false, {
           fileName: "<stdin>",
-          lineNumber: 1072,
+          lineNumber: 1127,
           columnNumber: 11
         }, this)
       ] }, void 0, true, {
         fileName: "<stdin>",
-        lineNumber: 1053,
+        lineNumber: 1108,
+        columnNumber: 9
+      }, this),
+      /* @__PURE__ */ jsxDEV("div", { className: "bg-gray-800 rounded-lg p-4 max-w-md mx-auto", children: [
+        /* @__PURE__ */ jsxDEV("h3", { className: "text-lg font-semibold text-white mb-3", children: "Scan All Projects for User" }, void 0, false, {
+          fileName: "<stdin>",
+          lineNumber: 1134,
+          columnNumber: 11
+        }, this),
+        /* @__PURE__ */ jsxDEV("div", { className: "flex flex-col sm:flex-row gap-2", children: [
+          /* @__PURE__ */ jsxDEV(
+            "input",
+            {
+              type: "text",
+              placeholder: "Enter username to scan",
+              value: userScanInput,
+              onChange: (e) => setUserScanInput(e.target.value),
+              className: "flex-1 px-3 py-2 bg-gray-700 text-white rounded border border-gray-600 focus:outline-none focus:border-green-500 text-sm",
+              disabled: isScanningUser
+            },
+            void 0,
+            false,
+            {
+              fileName: "<stdin>",
+              lineNumber: 1136,
+              columnNumber: 13
+            },
+            this
+          ),
+          /* @__PURE__ */ jsxDEV(
+            "button",
+            {
+              onClick: handleScanUser,
+              disabled: isScanningUser || !userScanInput.trim(),
+              className: "bg-green-600 hover:bg-green-700 text-white font-bold py-2 px-4 rounded transition-all duration-300 disabled:bg-gray-600 disabled:cursor-not-allowed whitespace-nowrap",
+              children: isScanningUser ? "Scanning..." : "Scan User"
+            },
+            void 0,
+            false,
+            {
+              fileName: "<stdin>",
+              lineNumber: 1144,
+              columnNumber: 13
+            },
+            this
+          )
+        ] }, void 0, true, {
+          fileName: "<stdin>",
+          lineNumber: 1135,
+          columnNumber: 11
+        }, this),
+        /* @__PURE__ */ jsxDEV("p", { className: "text-xs text-gray-400 mt-2", children: "Find all tips made by a specific user across all projects" }, void 0, false, {
+          fileName: "<stdin>",
+          lineNumber: 1152,
+          columnNumber: 11
+        }, this)
+      ] }, void 0, true, {
+        fileName: "<stdin>",
+        lineNumber: 1133,
         columnNumber: 9
       }, this)
     ] }, void 0, true, {
       fileName: "<stdin>",
-      lineNumber: 1043,
+      lineNumber: 1098,
       columnNumber: 7
     }, this),
     /* @__PURE__ */ jsxDEV(TopStats, { onUserClick: handleUserClick }, void 0, false, {
       fileName: "<stdin>",
-      lineNumber: 1078,
+      lineNumber: 1158,
       columnNumber: 7
     }, this),
     /* @__PURE__ */ jsxDEV(Leaderboard, { onUserClick: handleUserClick }, void 0, false, {
       fileName: "<stdin>",
-      lineNumber: 1080,
+      lineNumber: 1160,
       columnNumber: 7
     }, this),
     selectedUser && /* @__PURE__ */ jsxDEV(
@@ -1383,20 +1472,20 @@ function App() {
       false,
       {
         fileName: "<stdin>",
-        lineNumber: 1084,
+        lineNumber: 1164,
         columnNumber: 9
       },
       this
     )
   ] }, void 0, true, {
     fileName: "<stdin>",
-    lineNumber: 998,
+    lineNumber: 1063,
     columnNumber: 5
   }, this);
 }
 const root = createRoot(document.getElementById("root"));
 root.render(/* @__PURE__ */ jsxDEV(App, {}, void 0, false, {
   fileName: "<stdin>",
-  lineNumber: 1095,
+  lineNumber: 1175,
   columnNumber: 13
 }));
